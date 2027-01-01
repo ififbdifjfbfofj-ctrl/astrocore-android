@@ -6,6 +6,7 @@ import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.HandlerThread
@@ -16,6 +17,7 @@ import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
@@ -388,9 +390,9 @@ class CameraRepository(context: Context) {
                     override fun onCaptureFailed(
                         session: CameraCaptureSession,
                         request: CaptureRequest,
-                        failure: Int
+                        failure: CaptureFailure
                     ) {
-                        rawCaptureController.onCaptureFailed(failure)
+                        rawCaptureController.onCaptureFailed(failure.reason)
                     }
                 }
             )
