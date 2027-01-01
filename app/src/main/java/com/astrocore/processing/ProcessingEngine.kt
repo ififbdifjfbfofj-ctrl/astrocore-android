@@ -220,7 +220,7 @@ internal class ProcessingEngine(
                         val sourceStart = (tileY + row) * width + tileX
                         decoded.samples.copyInto(
                             raw,
-                            destinationStart = row * tileWidth,
+                            destinationOffset = row * tileWidth,
                             startIndex = sourceStart,
                             endIndex = sourceStart + tileWidth
                         )
@@ -425,7 +425,7 @@ internal class ProcessingEngine(
                         }
                         transform.copyInto(
                             registered,
-                            destinationStart = frameIndex * tileWidth * tileHeight * 3
+                            destinationOffset = frameIndex * tileWidth * tileHeight * 3
                         )
                     }
                     val stacked = native.stackTile(

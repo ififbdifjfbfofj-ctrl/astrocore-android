@@ -512,7 +512,7 @@ class DngDecoder(
                 if (offset == 0L || !visited.add(offset)) continue
                 if (offset < 8L || offset + 2L > length) throw IOException("Invalid TIFF IFD offset")
                 input.seek(offset)
-                val count = u16(readBytes(offset, 2))
+                val count = u16(readBytes(offset, 2), 0)
                 if (count > 4096) throw IOException("TIFF IFD has too many entries")
                 val entries = mutableMapOf<Int, TiffEntry>()
                 for (index in 0 until count) {
@@ -537,7 +537,7 @@ class DngDecoder(
                     }
                     entries[tag] = TiffEntry(type, valueCount, data)
                 }
-                val nextOffset = u32(readBytes(offset + 2L + count * 12L, 4))
+                val nextOffset = u32(readBytes(offset + 2L + count * 12L, 4), 0)
                 val ifd = Ifd(entries, nextOffset)
                 result.add(ifd)
                 if (nextOffset != 0L) pending.add(nextOffset)

@@ -93,7 +93,7 @@ internal class FrameTileCacheReader internal constructor(
 
 /** Writes packed ARGB tiles for streamed PNG and bounded-size JPEG export. */
 internal class RenderedTileCacheWriter(
-    file: File,
+    private val file: File,
     private val tileSize: Int
 ) : Closeable {
     private val output = RandomAccessFile(file, "rw").also { it.setLength(0L) }
