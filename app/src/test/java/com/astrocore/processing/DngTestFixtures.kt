@@ -138,7 +138,7 @@ internal object DngTestFixtures {
         entries.forEach { entry ->
             if (entry.data.size > 4) output.write(entry.data)
         }
-        check(output.size() == nextExternal)
+        check(output.size().toLong() == nextExternal)
         output.write(pixels)
         return output.toByteArray()
     }
