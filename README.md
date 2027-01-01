@@ -11,7 +11,10 @@ The Android Gradle project is at the repository root. Phase 1 provides the Kotli
 - Lifecycle-aware Camera2 preview and camera selection.
 - Runtime CAMERA permission handling and app-specific storage (no storage permission).
 - Genuine `ImageFormat.RAW_SENSOR` capture, timestamp-matched `TotalCaptureResult` metadata, and `DngCreator` DNG output.
-- Hardware-independent JVM tests for capability models, selection, state transitions, and capture metadata matching.
+- Hardware-independent JVM tests for capability models, selection, focus classification, state transitions, cancellation, and RAW timestamp matching.
+- Phase 2.1 hardening adds AF-mode/focus-calibration reporting, still-capture RAW requests, stricter DNG input validation, generation-based lifecycle cleanup, and compile-only Android instrumentation smoke tests.
+
+See [Phase 2.1 validation](docs/PHASE_2_1_VALIDATION.md) for exact CI results and the physical-device checklist. Samsung Galaxy S21 Exynos validation is **PENDING**; no physical RAW/DNG test result is claimed.
 
 Captured files are written to `Android/data/com.astrocore/files/Pictures/AstroCore/` on external app-specific storage, with an internal app-files fallback. The Camera screen displays the saved path after a successful capture.
 
@@ -22,7 +25,7 @@ Captured files are written to `Android/data/com.astrocore/files/Pictures/AstroCo
 From the repository root:
 
 ```text
-./gradlew checkDebugAarMetadata testDebugUnitTest assembleDebug lintDebug
+./gradlew checkDebugAarMetadata testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug
 ```
 
 The build requires JDK 17, Android SDK platform `android-37.1`, Build Tools `36.0.0`, NDK `28.2.13676358`, and CMake `3.22.1`. GitHub Actions installs these packages, runs the checks, verifies that `libastrocore-native.so` remains in the APK, and uploads `app-debug.apk` as an artifact.
