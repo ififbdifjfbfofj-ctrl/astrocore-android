@@ -71,7 +71,7 @@ fun AboutScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Phase 1 foundation  ·  version 0.1.0",
+                text = "Phase 2 camera foundation  ·  version 0.1.0",
                 color = AstroTextSecondary,
                 fontSize = 14.sp
             )
@@ -94,7 +94,7 @@ fun AboutScreen(
                     letterSpacing = 1.2.sp
                 )
                 AboutLine("Target device", "Samsung Galaxy S21 Exynos (first test device)")
-                AboutLine("Application", "Kotlin, Jetpack Compose, Camera2 (Phase 2+)")
+                AboutLine("Application", "Kotlin, Jetpack Compose, Camera2 + RAW/DNG (Phase 2)")
                 AboutLine("Processing engine", "C++ via Android NDK, CMake, JNI; OpenCV planned")
                 AboutLine(
                     "Native engine",
@@ -130,7 +130,7 @@ fun AboutScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Phase 1 contains no camera or image-processing implementation.",
+            text = "Phase 2 implements Camera2 and RAW/DNG capture; image processing remains Phase 3.",
             color = AstroTextSecondary,
             fontSize = 12.sp
         )
