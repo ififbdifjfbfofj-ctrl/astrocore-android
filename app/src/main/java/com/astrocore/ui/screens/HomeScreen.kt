@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ sealed interface EngineStatus {
 @Composable
 fun HomeScreen(
     engineStatus: EngineStatus,
+    onCameraClick: () -> Unit,
     onAboutClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -61,7 +63,7 @@ fun HomeScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "PHASE 1  ·  PROJECT FOUNDATION",
+                text = "PHASE 2  ·  CAMERA ENGINE FOUNDATION",
                 color = AstroAccent,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -149,9 +151,10 @@ fun HomeScreen(
             )
             StatusRow("Android foundation: Gradle, Kotlin, Compose", done = true)
             StatusRow("Native integration: CMake, NDK, JNI smoke test", done = true)
-            StatusRow("Camera2, RAW capture, image processing", done = false)
+            StatusRow("Camera2 + RAW/DNG: device validation pending", done = false)
             Text(
-                text = "Camera and processing features are intentionally not implemented in Phase 1.",
+                text = "Camera2 discovery, preview, and genuine RAW/DNG capture are implemented. " +
+                    "Physical camera behavior remains unverified until tested on the target device.",
                 color = AstroTextSecondary,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
@@ -161,7 +164,7 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(4.dp))
 
         Button(
-            onClick = onAboutClick,
+            onClick = onCameraClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -172,9 +175,25 @@ fun HomeScreen(
             )
         ) {
             Text(
-                text = "About AstroCore",
+                text = "Open Camera",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        OutlinedButton(
+            onClick = onAboutClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, AstroBorder)
+        ) {
+            Text(
+                text = "About AstroCore",
+                color = AstroTextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
             )
         }
     }

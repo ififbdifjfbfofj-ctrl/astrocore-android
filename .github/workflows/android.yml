@@ -50,8 +50,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Assemble debug APK and run lint
-        run: ./gradlew --no-daemon assembleDebug lintDebug --console=plain
+      - name: Test, assemble debug APK, and run lint
+        run: ./gradlew --no-daemon checkDebugAarMetadata testDebugUnitTest assembleDebug lintDebug --console=plain
 
       - name: Verify native library is packaged
         run: |

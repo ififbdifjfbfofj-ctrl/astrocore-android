@@ -1,0 +1,74 @@
+package com.astrocore.camera
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CameraCapabilitiesTest {
+
+    @Test
+    fun rawCaptureRequiresExplicitCapabilityAndOutputMetadata() {
+        val withoutRaw = camera(supportsRaw = false)
+        val withoutOutput = camera(supportsRaw = true, rawOutputSizes = emptyList())
+        val withoutActiveArray = camera(
+            supportsRaw = true,
+            activeArraySize = null
+        )
+        val usable = camera(supportsRaw = true)
+
+        assertFalse(withoutRaw.canCaptureRaw)
+        assertFalse(withoutOutput.canCaptureRaw)
+        assertFalse(withoutActiveArray.canCaptureRaw)
+        assertTrue(usable.canCaptureRaw)
+    }
+
+    @Test
+    fun unreportedHardwareValuesStayExplicitlyUnknown() {
+        val capabilities = CameraCapabilities(cameraId = "runtime-id")
+
+        assertEquals("Unknown", capabilities.lensFacing)
+        assertEquals("Unknown", capabilities.hardwareLevel)
+        assertNull(capabilities.isoRange)
+        assertNull(capabilities.exposureTimeRange)
+        assertNull(capabilities.minimumFocusDistance)
+        assertTrue(capabilities.focalLengthsMm.isEmpty())
+    }
+
+    @Test
+    fun selectionUsesRuntimeIdsAndPrefersUsableRawCamera() {
+        val ordinary = camera(cameraId = "front-runtime", lensFacing = "Front", supportsRaw = false)
+        val raw = camera(cameraId = "rear-runtime", lensFacing = "Back", supportsRaw = true)
+
+        val selected = CameraSelector.selectDefault(listOf(ordinary, raw))
+
+        assertEquals("rear-runtime", selected?.cameraId)
+        assertEquals(ordinary, CameraSelector.selectDefault(listOf(ordinary, raw), "front-runtime"))
+    }
+
+    @Test
+    fun nextSelectionWrapsWithoutHardcodedCameraIds() {
+        val first = camera(cameraId = "camera-a")
+        val second = camera(cameraId = "camera-b")
+        val cameras = listOf(first, second)
+
+        assertEquals(second, CameraSelector.next(cameras, first.cameraId))
+        assertEquals(first, CameraSelector.next(cameras, second.cameraId))
+        assertEquals(first, CameraSelector.next(cameras, "removed-camera"))
+    }
+
+    private fun camera(
+        cameraId: String = "camera",
+        lensFacing: String = "Back",
+        supportsRaw: Boolean = true,
+        activeArraySize: CameraDimension? = CameraDimension(4000, 3000),
+        rawOutputSizes: List<CameraDimension> = listOf(CameraDimension(4000, 3000))
+    ) = CameraCapabilities(
+        cameraId = cameraId,
+        lensFacing = lensFacing,
+        supportsRaw = supportsRaw,
+        activeArraySize = activeArraySize,
+        rawOutputSizes = rawOutputSizes
+    )
+}
