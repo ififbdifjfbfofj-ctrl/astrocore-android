@@ -71,7 +71,7 @@ fun AboutScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Phase 2 camera foundation  ·  version 0.1.0",
+                text = "Phase 3 bounded processing prototype  ·  version 0.1.0",
                 color = AstroTextSecondary,
                 fontSize = 14.sp
             )
@@ -95,7 +95,7 @@ fun AboutScreen(
                 )
                 AboutLine("Target device", "Samsung Galaxy S21 Exynos (first test device)")
                 AboutLine("Application", "Kotlin, Jetpack Compose, Camera2 + RAW/DNG (Phase 2)")
-                AboutLine("Processing engine", "C++ via Android NDK, CMake, JNI; OpenCV planned")
+                AboutLine("Processing engine", "C++ via Android NDK, CMake, JNI; bounded DNG tiles")
                 AboutLine(
                     "Native engine",
                     if (engineStatus is EngineStatus.Ready) engineStatus.version else "Not loaded"
@@ -130,7 +130,7 @@ fun AboutScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Phase 2 implements Camera2 and RAW/DNG capture; image processing remains Phase 3.",
+            text = "Phase 3 adds bounded DNG alignment, stacking, and exports. Physical-device and image-quality validation remains pending.",
             color = AstroTextSecondary,
             fontSize = 12.sp
         )

@@ -50,6 +50,20 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      - name: Run host native processing tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -pedantic -O2 -Iapp/src/main/cpp \
+            app/src/main/cpp/processing/analysis.cpp \
+            app/src/main/cpp/processing/preprocessing.cpp \
+            app/src/main/cpp/processing/rendering.cpp \
+            app/src/main/cpp/processing/resampling.cpp \
+            app/src/main/cpp/processing/stacking.cpp \
+            app/src/test/cpp/processing_tests.cpp \
+            -o /tmp/astrocore-processing-tests
+          /tmp/astrocore-processing-tests
+
       - name: Test, assemble debug APK, and run lint
         shell: bash
         run: |

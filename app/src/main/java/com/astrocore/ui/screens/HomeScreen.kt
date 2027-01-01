@@ -49,6 +49,7 @@ fun HomeScreen(
     engineStatus: EngineStatus,
     onCameraClick: () -> Unit,
     onAboutClick: () -> Unit,
+    onProcessingClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -63,7 +64,7 @@ fun HomeScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "PHASE 2  ·  CAMERA ENGINE FOUNDATION",
+                text = "PHASE 3  ·  RAW PROCESSING PROTOTYPE",
                 color = AstroAccent,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -152,9 +153,10 @@ fun HomeScreen(
             StatusRow("Android foundation: Gradle, Kotlin, Compose", done = true)
             StatusRow("Native integration: CMake, NDK, JNI smoke test", done = true)
             StatusRow("Camera2 + RAW/DNG: device validation pending", done = false)
+            StatusRow("Bounded DNG stacking + exports: implemented", done = true)
             Text(
-                text = "Camera2 discovery, preview, and genuine RAW/DNG capture are implemented. " +
-                    "Physical camera behavior remains unverified until tested on the target device.",
+                text = "Camera2 discovery, preview, RAW/DNG capture, and tiled processing are implemented. " +
+                    "Physical camera behavior and image quality remain unverified until tested on the target device.",
                 color = AstroTextSecondary,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
@@ -176,6 +178,24 @@ fun HomeScreen(
         ) {
             Text(
                 text = "Open Camera",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Button(
+            onClick = onProcessingClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AstroNavy,
+                contentColor = AstroTextPrimary
+            )
+        ) {
+            Text(
+                text = "Process DNG Frames",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
