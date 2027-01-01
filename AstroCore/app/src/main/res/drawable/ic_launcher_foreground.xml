@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle orbit ring -->
+    <path
+        android:pathData="M54,26 A28,28 0 1,1 54,82 A28,28 0 1,1 54,26 Z"
+        android:strokeWidth="2.5"
+        android:strokeColor="#6AA6FF"
+        android:fillColor="#00000000" />
+
+    <!-- Four-point star -->
+    <path
+        android:pathData="M54,34 L58.2,49.8 L74,54 L58.2,58.2 L54,74 L49.8,58.2 L34,54 L49.8,49.8 Z"
+        android:fillColor="#EAF0FA" />
+
+    <!-- Blue core -->
+    <path
+        android:pathData="M54,46 L55.6,52.4 L62,54 L55.6,55.6 L54,62 L52.4,55.6 L46,54 L52.4,52.4 Z"
+        android:fillColor="#6AA6FF" />
+</vector>
