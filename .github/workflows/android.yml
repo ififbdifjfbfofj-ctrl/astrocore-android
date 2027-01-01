@@ -82,7 +82,18 @@ jobs:
             echo "::error::$line"
           done
           echo "--- Gradle log tail ---"
-          tail -250 /tmp/astrocore-gradle.log
+          tail -250 /tmp/astrocore-gradle.log | while IFS= read -r line; do
+            echo "::error::Gradle log: $line"
+          done
+
+      - name: Upload Gradle diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrocore-gradle-diagnostics
+          path: /tmp/astrocore-gradle.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify native library is packaged
         run: |
