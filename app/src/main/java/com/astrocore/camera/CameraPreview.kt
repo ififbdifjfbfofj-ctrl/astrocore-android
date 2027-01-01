@@ -28,6 +28,7 @@ fun CameraPreview(
         modifier = modifier,
         factory = { viewContext ->
             TextureView(viewContext).apply {
+                val textureView = this
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(
                         texture: SurfaceTexture,
@@ -35,7 +36,7 @@ fun CameraPreview(
                         height: Int
                     ) {
                         updatePreviewTransform(
-                            this@apply,
+                            textureView,
                             width,
                             height,
                             sensorOrientationDegrees,
@@ -46,17 +47,17 @@ fun CameraPreview(
                     }
 
                     override fun onSurfaceTextureSizeChanged(
-                        view: TextureView,
+                        texture: SurfaceTexture,
                         width: Int,
                         height: Int
                     ) {
                         updatePreviewTransform(
-                            view,
+                            textureView,
                             width,
                             height,
                             sensorOrientationDegrees,
                             lensFacing,
-                            view.context
+                            textureView.context
                         )
                     }
 

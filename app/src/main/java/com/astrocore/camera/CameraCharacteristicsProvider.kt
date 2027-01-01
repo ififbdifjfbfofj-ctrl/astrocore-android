@@ -1,10 +1,10 @@
 package com.astrocore.camera
 
+import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.media.ImageFormat
 import android.os.Build
 import android.util.Size
 
@@ -71,9 +71,7 @@ class CameraCharacteristicsProvider {
                 CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS
             )?.toList().orEmpty(),
             physicalCameraIds = if (Build.VERSION.SDK_INT >= 28) {
-                characteristics.get(CameraCharacteristics.PHYSICAL_CAMERA_IDS)
-                    ?.toList()
-                    .orEmpty()
+                characteristics.getPhysicalCameraIds().toList().orEmpty()
             } else {
                 emptyList()
             },
@@ -97,7 +95,7 @@ class CameraCharacteristicsProvider {
         CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY -> "Legacy"
         CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED -> "Limited"
         CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL -> "Full"
-        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEVEL_3 -> "Level 3"
+        CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3 -> "Level 3"
         CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_EXTERNAL -> "External"
         else -> "Unknown"
     }
@@ -112,7 +110,7 @@ class CameraCharacteristicsProvider {
         CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_DEPTH_OUTPUT -> "DEPTH_OUTPUT"
         CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA ->
             "LOGICAL_MULTI_CAMERA"
-        CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO_CAPTURE ->
+        CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO ->
             "CONSTRAINED_HIGH_SPEED_VIDEO"
         CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MONOCHROME -> "MONOCHROME"
         else -> "UNKNOWN($value)"
