@@ -56,6 +56,37 @@ class CameraStateTest {
     }
 
     @Test
+    fun cancellationDoesNotLeaveTheCameraInCapturingState() {
+        val capturing = CameraStateReducer.reduce(readyState(raw = true), CameraEvent.CaptureStarted)
+        val cancelled = CameraStateReducer.reduce(capturing, CameraEvent.CaptureCancelled)
+
+        assertEquals(CameraConnectionState.CONNECTING, cancelled.connection)
+        assertEquals("Cancelled", cancelled.capture.status)
+        assertFalse(cancelled.canCapture)
+
+        val restored = CameraStateReducer.reduce(
+            cancelled,
+            CameraEvent.ConnectionChanged(CameraConnectionState.PREVIEW_ACTIVE, "Preview restored")
+        )
+        assertTrue(restored.canCapture)
+    }
+
+    @Test
+    fun staleCaptureEventsDoNotOverwriteAnErrorConnection() {
+        val error = CameraStateReducer.reduce(
+            readyState(raw = true),
+            CameraEvent.Error("camera disconnected")
+        )
+        val afterStaleFailure = CameraStateReducer.reduce(
+            error,
+            CameraEvent.CaptureFailed("late failure")
+        )
+
+        assertEquals(CameraConnectionState.ERROR, afterStaleFailure.connection)
+        assertEquals("late failure", afterStaleFailure.capture.error)
+    }
+
+    @Test
     fun captureFailureIsVisibleAndDoesNotFabricateAFile() {
         val state = CameraStateReducer.reduce(
             readyState(raw = true),

@@ -51,6 +51,26 @@ class CameraCapabilitiesTest {
     }
 
     @Test
+    fun rawDetectionHandlesMissingAndAmbiguousMetadata() {
+        val noCapability = camera(supportsRaw = false)
+        val noArrays = camera(
+            supportsRaw = true,
+            activeArraySize = null,
+            rawOutputSizes = listOf(CameraDimension(4000, 3000))
+        )
+        val ambiguous = camera().copy(
+            activeArraySize = CameraDimension(4000, 3000),
+            preCorrectionActiveArraySize = CameraDimension(4096, 3072),
+            rawOutputSizes = listOf(CameraDimension(1920, 1080), CameraDimension(1280, 720))
+        )
+
+        assertFalse(noCapability.canCaptureRaw)
+        assertFalse(noArrays.canCaptureRaw)
+        assertNull(ambiguous.rawCaptureSize)
+        assertFalse(ambiguous.canCaptureRaw)
+    }
+
+    @Test
     fun rawDetectionParsesReportedCapabilityNames() {
         assertTrue(rawSupportFromCapabilityNames(listOf("BACKWARD_COMPATIBLE", "RAW_SENSOR")))
         assertFalse(rawSupportFromCapabilityNames(listOf("BACKWARD_COMPATIBLE")))

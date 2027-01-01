@@ -60,6 +60,7 @@ class CameraRepository(context: Context) {
     private var started = false
     private var closed = false
     private var captureInFlight = false
+    private var captureGeneration: Long? = null
 
     private var previewTexture: SurfaceTexture? = null
     private var previewSurface: Surface? = null
@@ -72,6 +73,7 @@ class CameraRepository(context: Context) {
     /** Starts discovery and, when permission and a preview surface exist, opens the camera. */
     fun start() {
         if (closed) return
+        invalidateCapture()
         if (currentDevice != null || sessionController.current != null) {
             operationGeneration++
             operationJob?.cancel()
@@ -95,6 +97,7 @@ class CameraRepository(context: Context) {
     fun stop() {
         if (closed) return
         started = false
+        invalidateCapture()
         operationGeneration++
         operationJob?.cancel()
         closeCameraResources()
@@ -105,6 +108,7 @@ class CameraRepository(context: Context) {
         if (closed) return
         closed = true
         started = false
+        invalidateCapture()
         operationGeneration++
         operationJob?.cancel()
         scope.cancel()
@@ -122,6 +126,7 @@ class CameraRepository(context: Context) {
             start()
         } else {
             started = false
+            invalidateCapture()
             operationGeneration++
             operationJob?.cancel()
             closeCameraResources()
@@ -186,6 +191,7 @@ class CameraRepository(context: Context) {
             return
         }
 
+        if (captureInFlight) invalidateCapture()
         if (currentDevice != null || sessionController.current != null) {
             operationGeneration++
             operationJob?.cancel()
@@ -208,6 +214,7 @@ class CameraRepository(context: Context) {
 
     fun onPreviewSurfaceDestroyed() {
         if (closed) return
+        invalidateCapture()
         operationGeneration++
         operationJob?.cancel()
         closeCameraResources()
@@ -257,7 +264,24 @@ class CameraRepository(context: Context) {
 
         captureInFlight = true
         publish(CameraEvent.CaptureStarted)
-        launchOperation { generation -> performCaptureLocked(capabilities, generation) }
+        launchCaptureOperation(capabilities)
+    }
+
+    /** Cancels the active capture and restores the preview when the camera is still started. */
+    fun cancelCapture() {
+        if (closed || !captureInFlight) return
+        invalidateCapture()
+        if (started) {
+            publish(
+                CameraEvent.ConnectionChanged(
+                    CameraConnectionState.CONNECTING,
+                    "Restoring preview after capture cancellation…"
+                )
+            )
+            launchOperation { generation -> restartPreviewLocked(generation) }
+        } else {
+            publish(CameraEvent.ConnectionChanged(CameraConnectionState.IDLE, "Capture cancelled"))
+        }
     }
 
     private suspend fun discoverLocked(generation: Long) {
@@ -399,7 +423,7 @@ class CameraRepository(context: Context) {
             rawCaptureController.configure(capabilities, characteristics)
             val rawSurface = rawCaptureController.rawSurface
                 ?: throw IOException("The RAW ImageReader did not provide a surface")
-            val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+            val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                 addTarget(rawSurface)
             }.build()
 
@@ -447,27 +471,17 @@ class CameraRepository(context: Context) {
             if (isCurrent(generation) && started) {
                 publish(CameraEvent.CaptureFailed(error.displayMessage()))
             }
-        } finally {
-            captureInFlight = false
-            rawCaptureController.close()
-            if (isCurrent(generation) && started) {
-                try {
-                    restartPreviewLocked(generation)
-                } catch (error: Exception) {
-                    Log.e(TAG, "Could not restore camera preview", error)
-                    if (isCurrent(generation)) {
-                        publish(CameraEvent.Error("Could not restore preview: ${error.displayMessage()}"))
-                    }
-                }
-            }
         }
     }
 
     private suspend fun restartPreviewLocked(generation: Long) {
         if (!isCurrent(generation) || !started) return
-        val device = currentDevice ?: return
-        val capabilities = currentCapabilities ?: return
-        val texture = previewTexture ?: return
+        val device = currentDevice
+            ?: throw IOException("Cannot restore preview because the camera is not connected")
+        val capabilities = currentCapabilities
+            ?: throw IOException("Cannot restore preview because camera capabilities are unavailable")
+        val texture = previewTexture
+            ?: throw IOException("Cannot restore preview because the preview surface is unavailable")
         sessionController.close()
         val previewSize = choosePreviewSize(capabilities, previewWidth, previewHeight)
         val surface = replacePreviewSurface(texture, previewSize)
@@ -538,6 +552,16 @@ class CameraRepository(context: Context) {
         return relativeRotation == 90 || relativeRotation == 270
     }
 
+    private fun invalidateCapture() {
+        if (!captureInFlight && captureGeneration == null) return
+        operationGeneration++
+        operationJob?.cancel()
+        captureGeneration = null
+        captureInFlight = false
+        rawCaptureController.close()
+        publish(CameraEvent.CaptureCancelled)
+    }
+
     private fun closeCameraResources() {
         sessionController.close()
         deviceController.close()
@@ -550,6 +574,7 @@ class CameraRepository(context: Context) {
         if (closed) return
         scope.launch {
             if (!started || cameraId != uiState.value.selectedCameraId) return@launch
+            invalidateCapture()
             operationGeneration++
             operationJob?.cancel()
             closeCameraResources()
@@ -561,6 +586,7 @@ class CameraRepository(context: Context) {
         if (closed) return
         scope.launch {
             if (!started || cameraId != uiState.value.selectedCameraId) return@launch
+            invalidateCapture()
             operationGeneration++
             operationJob?.cancel()
             closeCameraResources()
@@ -568,8 +594,48 @@ class CameraRepository(context: Context) {
         }
     }
 
+    private fun launchCaptureOperation(capabilities: CameraCapabilities) {
+        if (closed) return
+        operationJob?.cancel()
+        val generation = ++operationGeneration
+        captureGeneration = generation
+        operationJob = scope.launch {
+            try {
+                operationMutex.withLock { performCaptureLocked(capabilities, generation) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "RAW capture operation failed", error)
+                if (isCurrent(generation) && started) {
+                    publish(CameraEvent.CaptureFailed(error.displayMessage()))
+                }
+            } finally {
+                if (captureGeneration == generation) {
+                    captureGeneration = null
+                    captureInFlight = false
+                    rawCaptureController.close()
+                    if (isCurrent(generation) && started) {
+                        try {
+                            restartPreviewLocked(generation)
+                        } catch (error: Exception) {
+                            Log.e(TAG, "Could not restore camera preview", error)
+                            if (isCurrent(generation)) {
+                                publish(
+                                    CameraEvent.Error(
+                                        "Could not restore preview: ${error.displayMessage()}"
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun launchOperation(block: suspend (Long) -> Unit) {
         if (closed) return
+        invalidateCapture()
         val generation = ++operationGeneration
         operationJob?.cancel()
         operationJob = scope.launch {

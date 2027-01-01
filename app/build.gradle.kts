@@ -19,6 +19,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        // Uses the platform runner to avoid adding a test-framework dependency.
+        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
 
     buildFeatures {

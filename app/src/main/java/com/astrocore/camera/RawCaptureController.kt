@@ -33,9 +33,9 @@ class RawCaptureController(
     private val lock = Any()
     private var imageReader: ImageReader? = null
     private var characteristics: CameraCharacteristics? = null
+    private var configuredSize: CameraDimension? = null
     private var captureDeferred: CompletableDeferred<RawFrame>? = null
-    private val results = TimestampMatcher<TotalCaptureResult>()
-    private val images = TimestampMatcher<Image>()
+    private val frames = RawCaptureMatcher<Image, TotalCaptureResult>()
 
     val rawSurface
         get() = synchronized(lock) { imageReader?.surface }
@@ -59,6 +59,7 @@ class RawCaptureController(
         synchronized(lock) {
             imageReader = reader
             characteristics = cameraCharacteristics
+            configuredSize = size
         }
     }
 
@@ -66,9 +67,11 @@ class RawCaptureController(
         if (captureDeferred != null) {
             throw IllegalStateException("A RAW capture is already in progress")
         }
-        if (imageReader == null || characteristics == null) {
+        if (imageReader == null || characteristics == null || configuredSize == null) {
             throw IllegalStateException("The RAW ImageReader is not configured")
         }
+        // A previous capture must never be allowed to satisfy this capture's timestamp.
+        closePendingLocked()
         CompletableDeferred<RawFrame>().also { captureDeferred = it }
     }
 
@@ -81,7 +84,7 @@ class RawCaptureController(
         }
         synchronized(lock) {
             if (captureDeferred == null) return@synchronized
-            results.put(timestamp, result)
+            frames.putResult(timestamp, result)
             drainLocked()
         }
     }
@@ -96,17 +99,16 @@ class RawCaptureController(
             return
         } ?: return
 
-        val queued = synchronized(lock) {
+        synchronized(lock) {
             val deferred = captureDeferred
             if (deferred == null || !deferred.isActive) {
-                false
-            } else {
-                images.put(image.timestamp, image)
-                drainLocked()
-                true
+                image.close()
+                return@synchronized
             }
+            // A duplicate timestamp is closed immediately rather than leaked.
+            frames.putImage(image.timestamp, image)?.close()
+            drainLocked()
         }
-        if (!queued) image.close()
     }
 
     fun onCaptureFailed(failure: Int) {
@@ -130,6 +132,7 @@ class RawCaptureController(
             reader = imageReader
             imageReader = null
             characteristics = null
+            configuredSize = null
             deferred = captureDeferred
             captureDeferred = null
             closePendingLocked()
@@ -142,6 +145,18 @@ class RawCaptureController(
     internal fun writeDng(frame: RawFrame): CaptureInfo {
         var outputFile: File? = null
         try {
+            if (frame.image.format != ImageFormat.RAW_SENSOR) {
+                throw IOException("Refusing to write a non-RAW_SENSOR image as DNG")
+            }
+            val expectedSize = synchronized(lock) { configuredSize }
+                ?: throw IOException("The RAW capture is no longer configured")
+            if (frame.image.width != expectedSize.width || frame.image.height != expectedSize.height) {
+                throw IOException(
+                    "RAW image dimensions ${frame.image.width}×${frame.image.height} " +
+                        "do not match the configured ${expectedSize.width}×${expectedSize.height}"
+                )
+            }
+
             val directory = outputDirectory()
             if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
                 throw IOException("Could not create capture directory ${directory.absolutePath}")
@@ -201,33 +216,24 @@ class RawCaptureController(
             return
         }
         val cameraCharacteristics = characteristics
+        val match = frames.takeMatch()
+        if (match == null) return
         if (cameraCharacteristics == null) {
+            match.image.close()
             closePendingLocked()
             captureDeferred = null
             deferred.completeExceptionally(IOException("Camera characteristics are no longer available"))
             return
         }
 
-        for (timestamp in images.keys()) {
-            val result = results.get(timestamp) ?: continue
-            val image = images.remove(timestamp) ?: continue
-            results.remove(timestamp)
-            if (!deferred.isActive) {
-                image.close()
-                continue
-            }
-            captureDeferred = null
-            deferred.complete(RawFrame(image, result, cameraCharacteristics))
-            return
-        }
+        captureDeferred = null
+        // Remove and close any unrelated frames left by this single-capture operation.
+        closePendingLocked()
+        deferred.complete(RawFrame(match.image, match.result, cameraCharacteristics))
     }
 
     private fun closePendingLocked() {
-        for (timestamp in images.keys()) {
-            images.remove(timestamp)?.close()
-        }
-        images.clear()
-        results.clear()
+        frames.clear().forEach { image -> image.close() }
     }
 
     private fun outputDirectory(): File {

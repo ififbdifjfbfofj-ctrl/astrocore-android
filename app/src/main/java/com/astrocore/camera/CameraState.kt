@@ -15,6 +15,7 @@ sealed interface CameraEvent {
     data object CaptureStarted : CameraEvent
     data class CaptureSucceeded(val info: CaptureInfo) : CameraEvent
     data class CaptureFailed(val message: String) : CameraEvent
+    data object CaptureCancelled : CameraEvent
     data class Error(val message: String) : CameraEvent
 }
 
@@ -148,17 +149,38 @@ object CameraStateReducer {
         )
 
         is CameraEvent.CaptureSucceeded -> state.copy(
-            connection = CameraConnectionState.PREVIEW_ACTIVE,
+            connection = if (state.connection == CameraConnectionState.CAPTURING) {
+                if (state.previewReady && state.permissionGranted) {
+                    CameraConnectionState.PREVIEW_ACTIVE
+                } else {
+                    CameraConnectionState.IDLE
+                }
+            } else {
+                state.connection
+            },
             capture = event.info
         )
 
         is CameraEvent.CaptureFailed -> state.copy(
-            connection = if (state.selectedCamera == null) {
-                CameraConnectionState.ERROR
+            connection = if (state.connection == CameraConnectionState.CAPTURING) {
+                if (state.previewReady && state.permissionGranted) {
+                    CameraConnectionState.PREVIEW_ACTIVE
+                } else {
+                    CameraConnectionState.IDLE
+                }
             } else {
-                CameraConnectionState.PREVIEW_ACTIVE
+                state.connection
             },
             capture = CaptureInfo(status = "Capture failed", error = event.message)
+        )
+
+        CameraEvent.CaptureCancelled -> state.copy(
+            connection = if (state.connection == CameraConnectionState.CAPTURING) {
+                CameraConnectionState.CONNECTING
+            } else {
+                state.connection
+            },
+            capture = CaptureInfo(status = "Cancelled", error = "RAW capture cancelled")
         )
 
         is CameraEvent.Error -> state.copy(

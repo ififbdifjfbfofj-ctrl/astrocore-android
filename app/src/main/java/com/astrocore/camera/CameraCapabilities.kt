@@ -41,6 +41,8 @@ data class CameraCapabilities(
     val exposureTimeRange: CameraValueRange? = null,
     val minimumFocusDistance: Float? = null,
     val hyperfocalDistance: Float? = null,
+    val afModes: List<FocusMode>? = null,
+    val focusDistanceCalibration: FocusDistanceCalibration = FocusDistanceCalibration.UNKNOWN,
     val focalLengthsMm: List<Float> = emptyList(),
     val physicalCameraIds: List<String> = emptyList(),
     val rawOutputSizes: List<CameraDimension> = emptyList(),
@@ -57,6 +59,14 @@ data class CameraCapabilities(
      */
     val canCaptureRaw: Boolean
         get() = supportsRaw && rawCaptureSize != null
+
+    val focusCapabilities: FocusCapabilities
+        get() = FocusCapabilities(
+            availableAfModes = afModes,
+            minimumFocusDistance = minimumFocusDistance,
+            hyperfocalDistance = hyperfocalDistance,
+            focusDistanceCalibration = focusDistanceCalibration
+        )
 }
 
 /** RAW support is derived only from the capability reported by Camera2. */

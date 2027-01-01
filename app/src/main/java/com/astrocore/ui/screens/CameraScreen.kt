@@ -51,6 +51,7 @@ import com.astrocore.camera.CameraCapabilities
 import com.astrocore.camera.CameraPreview
 import com.astrocore.camera.CameraRepository
 import com.astrocore.camera.CameraUiState
+import com.astrocore.camera.FocusType
 import com.astrocore.camera.format
 import com.astrocore.ui.theme.AstroAccent
 import com.astrocore.ui.theme.AstroAccentDim
@@ -222,10 +223,26 @@ fun CameraScreen(
             )
         }
 
-        if (state.selectedCamera?.supportsRaw == false) {
+        if (state.connection == CameraConnectionState.CAPTURING) {
+            OutlinedButton(
+                onClick = repository::cancelCapture,
+                modifier = Modifier.fillMaxWidth().height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, AstroBorder)
+            ) {
+                Text("Cancel capture", color = AstroWarning, fontSize = 14.sp)
+            }
+        }
+
+        if (state.selectedCamera?.canCaptureRaw == false) {
             Text(
-                text = "This camera does not expose REQUEST_AVAILABLE_CAPABILITIES_RAW. " +
-                    "JPEG output is not relabeled as DNG.",
+                text = if (state.selectedCamera?.supportsRaw == true) {
+                    "RAW capability is exposed, but no reported RAW output size matches the " +
+                        "sensor metadata. Capture is disabled rather than risking an invalid DNG."
+                } else {
+                    "This camera does not expose REQUEST_AVAILABLE_CAPABILITIES_RAW. " +
+                        "JPEG output is not relabeled as DNG."
+                },
                 color = AstroWarning,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
@@ -278,6 +295,7 @@ private fun CameraInformationSection(camera: CameraCapabilities?) {
         if (camera == null) {
             InfoRow("Status", "No camera selected")
         } else {
+            val focus = camera.focusCapabilities
             InfoRow("Camera ID", camera.cameraId)
             InfoRow("Lens / hardware", "${camera.lensFacing}  ·  ${camera.hardwareLevel}")
             InfoRow(
@@ -307,12 +325,29 @@ private fun CameraInformationSection(camera: CameraCapabilities?) {
                 camera.exposureTimeRange?.format("s", decimals = 3) ?: "Not reported"
             )
             InfoRow(
+                "Focus type",
+                when (focus.type) {
+                    FocusType.AUTOFOCUS -> "Autofocus"
+                    FocusType.MANUAL_FOCUS -> "Application-controlled focus"
+                    FocusType.FIXED_FOCUS -> "Fixed focus"
+                    FocusType.UNKNOWN -> "Not determined from reported values"
+                }
+            )
+            InfoRow(
+                "AF modes",
+                focus.availableAfModes?.joinToString { it.name } ?: "Not reported"
+            )
+            InfoRow(
                 "Minimum focus distance",
-                camera.minimumFocusDistance?.let { "${formatFloat(it)} diopters" } ?: "Not reported"
+                focus.minimumFocusDistance?.let { "${formatFloat(it)} diopters" } ?: "Not reported"
             )
             InfoRow(
                 "Hyperfocal distance",
-                camera.hyperfocalDistance?.let { "${formatFloat(it)} m" } ?: "Not reported"
+                focus.hyperfocalDistance?.let { "${formatFloat(it)} m" } ?: "Not reported"
+            )
+            InfoRow(
+                "Focus distance calibration",
+                focus.focusDistanceCalibration.name.replace('_', ' ')
             )
             InfoRow(
                 "Focal lengths",

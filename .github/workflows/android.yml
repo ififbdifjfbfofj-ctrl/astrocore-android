@@ -54,7 +54,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew --no-daemon checkDebugAarMetadata testDebugUnitTest assembleDebug lintDebug --console=plain 2>&1 | tee /tmp/astrocore-gradle.log
+          ./gradlew --no-daemon checkDebugAarMetadata testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug --console=plain 2>&1 | tee /tmp/astrocore-gradle.log
 
       - name: Report Gradle diagnostics
         if: failure()

@@ -24,12 +24,10 @@ class CameraCharacteristicsProvider {
         val preCorrectionActiveArray = characteristics.get(
             CameraCharacteristics.SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE
         )?.let { rect -> rect.toCameraDimension() }
-        val pixelArray = if (Build.VERSION.SDK_INT >= 29) {
-            characteristics.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
-                ?.let { size -> size.toCameraDimension() }
-        } else {
-            null
-        }
+        // SENSOR_INFO_PIXEL_ARRAY_SIZE has been part of CameraCharacteristics since API 21.
+        val pixelArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
+            ?.let { size -> size.toCameraDimension() }
+        val afModeValues = characteristics.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
 
         val isoRange = characteristics.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
             ?.let { range -> CameraValueRange(range.lower.toFloat(), range.upper.toFloat()) }
@@ -70,6 +68,10 @@ class CameraCharacteristicsProvider {
             hyperfocalDistance = characteristics.get(
                 CameraCharacteristics.LENS_INFO_HYPERFOCAL_DISTANCE
             ),
+            afModes = afModeValues?.map(::focusModeName),
+            focusDistanceCalibration = focusDistanceCalibrationName(
+                characteristics.get(CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION)
+            ),
             focalLengthsMm = characteristics.get(
                 CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS
             )?.toList().orEmpty(),
@@ -101,6 +103,26 @@ class CameraCharacteristicsProvider {
         CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3 -> "Level 3"
         CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_EXTERNAL -> "External"
         else -> "Unknown"
+    }
+
+    private fun focusModeName(value: Int): FocusMode = when (value) {
+        CameraCharacteristics.CONTROL_AF_MODE_OFF -> FocusMode.OFF
+        CameraCharacteristics.CONTROL_AF_MODE_AUTO -> FocusMode.AUTO
+        CameraCharacteristics.CONTROL_AF_MODE_MACRO -> FocusMode.MACRO
+        CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_VIDEO -> FocusMode.CONTINUOUS_VIDEO
+        CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_PICTURE -> FocusMode.CONTINUOUS_PICTURE
+        CameraCharacteristics.CONTROL_AF_MODE_EDOF -> FocusMode.EDOF
+        else -> FocusMode.UNKNOWN
+    }
+
+    private fun focusDistanceCalibrationName(value: Int?): FocusDistanceCalibration = when (value) {
+        CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_UNCALIBRATED ->
+            FocusDistanceCalibration.UNCALIBRATED
+        CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_APPROXIMATE ->
+            FocusDistanceCalibration.APPROXIMATE
+        CameraCharacteristics.LENS_INFO_FOCUS_DISTANCE_CALIBRATION_CALIBRATED ->
+            FocusDistanceCalibration.CALIBRATED
+        else -> FocusDistanceCalibration.UNKNOWN
     }
 
     private fun capabilityName(value: Int): String = when (value) {
