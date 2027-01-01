@@ -1,5 +1,7 @@
 # astrocore-android
 
+[![Android CI](https://github.com/ififbdifjfbfofj-ctrl/astrocore-android/actions/workflows/android.yml/badge.svg)](https://github.com/ififbdifjfbfofj-ctrl/astrocore-android/actions/workflows/android.yml)
+
 AstroCore — Android computational astrophotography application.
 
 The Android Gradle project is at the repository root (Phase 1 foundation: Kotlin, Jetpack Compose, NDK/CMake JNI smoke test).
