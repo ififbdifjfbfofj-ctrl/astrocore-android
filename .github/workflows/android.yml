@@ -50,6 +50,20 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      - name: Run host native processing tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          c++ -std=c++17 -Wall -Wextra -pedantic -O2 -Iapp/src/main/cpp \
+            app/src/main/cpp/processing/analysis.cpp \
+            app/src/main/cpp/processing/preprocessing.cpp \
+            app/src/main/cpp/processing/rendering.cpp \
+            app/src/main/cpp/processing/resampling.cpp \
+            app/src/main/cpp/processing/stacking.cpp \
+            app/src/test/cpp/processing_tests.cpp \
+            -o /tmp/astrocore-processing-tests
+          /tmp/astrocore-processing-tests
+
       - name: Test, assemble debug APK, and run lint
         shell: bash
         run: |
@@ -63,6 +77,23 @@ jobs:
           grep -E '(^e: |error:|FAILURE|What went wrong|Caused by:)' /tmp/astrocore-gradle.log | head -80 | while IFS= read -r line; do
             echo "::error::$line"
           done
+          echo "--- Gradle failure lines ---"
+          grep -E -i 'fail|error|exception|assert|test|caused by|what went wrong' /tmp/astrocore-gradle.log | tail -120 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          echo "--- Gradle log tail ---"
+          tail -250 /tmp/astrocore-gradle.log | while IFS= read -r line; do
+            echo "::error::Gradle log: $line"
+          done
+
+      - name: Upload Gradle diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrocore-gradle-diagnostics
+          path: /tmp/astrocore-gradle.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify native library is packaged
         run: |
