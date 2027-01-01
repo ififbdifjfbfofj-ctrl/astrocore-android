@@ -16,6 +16,7 @@ class CameraCharacteristicsProvider {
         val capabilityValues = characteristics.get(
             CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES
         )?.toList().orEmpty()
+        val capabilityNames = capabilityValues.map(::capabilityName)
         val streamMap = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
 
         val activeArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
@@ -55,10 +56,8 @@ class CameraCharacteristicsProvider {
             sensorOrientationDegrees = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION),
             activeArraySize = activeArray,
             pixelArraySize = pixelArray,
-            capabilities = capabilityValues.map(::capabilityName),
-            supportsRaw = capabilityValues.contains(
-                CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW
-            ),
+            capabilities = capabilityNames,
+            supportsRaw = rawSupportFromCapabilityNames(capabilityNames),
             isoRange = isoRange,
             exposureTimeRange = exposureRange,
             minimumFocusDistance = characteristics.get(

@@ -8,9 +8,11 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
+import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.view.Surface
+import android.view.WindowManager
 import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
@@ -195,6 +197,7 @@ class CameraRepository(context: Context) {
         previewHeight = height
         previewSurface = newSurface
         oldSurface?.release()
+        publish(CameraEvent.PreviewSizeChanged(null))
         publish(CameraEvent.PreviewSurfaceChanged(true))
 
         if (started) {
@@ -213,6 +216,7 @@ class CameraRepository(context: Context) {
         previewTexture = null
         previewWidth = 0
         previewHeight = 0
+        publish(CameraEvent.PreviewSizeChanged(null))
         publish(CameraEvent.PreviewSurfaceChanged(false))
         if (started) {
             publish(
@@ -484,6 +488,7 @@ class CameraRepository(context: Context) {
         val oldSurface = previewSurface
         previewSurface = newSurface
         oldSurface?.release()
+        publish(CameraEvent.PreviewSizeChanged(size))
         return newSurface
     }
 
@@ -498,8 +503,11 @@ class CameraRepository(context: Context) {
         if (reported.isEmpty()) {
             throw IOException("Camera ${capabilities.cameraId} reported no preview output sizes")
         }
-        val targetWidth = if (viewWidth > 0) viewWidth else reported.maxOf { it.width }
-        val targetHeight = if (viewHeight > 0) viewHeight else reported.maxOf { it.height }
+        val viewTargetWidth = if (viewWidth > 0) viewWidth else reported.maxOf { it.width }
+        val viewTargetHeight = if (viewHeight > 0) viewHeight else reported.maxOf { it.height }
+        val rotated = isPreviewRotated(capabilities)
+        val targetWidth = if (rotated) viewTargetHeight else viewTargetWidth
+        val targetHeight = if (rotated) viewTargetWidth else viewTargetHeight
         val targetArea = targetWidth.toLong() * targetHeight.toLong()
         val targetAspect = targetWidth.toDouble() / targetHeight.toDouble()
         return reported.minByOrNull { size ->
@@ -509,6 +517,25 @@ class CameraRepository(context: Context) {
             val areaPenalty = abs(sizeArea - targetArea).toDouble() / targetArea.toDouble()
             aspectPenalty * 1000.0 + areaPenalty
         } ?: throw IOException("Camera ${capabilities.cameraId} reported no usable preview size")
+    }
+
+    @Suppress("DEPRECATION") // defaultDisplay is compatible with minSdk 26.
+    private fun isPreviewRotated(capabilities: CameraCapabilities): Boolean {
+        val sensorOrientation = capabilities.sensorOrientationDegrees ?: return false
+        val displayRotation = appContext.getSystemService(WindowManager::class.java)
+            ?.defaultDisplay?.rotation ?: Surface.ROTATION_0
+        val displayDegrees = when (displayRotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+        val relativeRotation = if (capabilities.lensFacing.equals("Front", ignoreCase = true)) {
+            (sensorOrientation + displayDegrees) % 360
+        } else {
+            (sensorOrientation - displayDegrees + 360) % 360
+        }
+        return relativeRotation == 90 || relativeRotation == 270
     }
 
     private fun closeCameraResources() {

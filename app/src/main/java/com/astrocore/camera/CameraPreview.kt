@@ -10,6 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * A real Camera2 preview surface. The repository owns the Surface and camera session;
@@ -20,6 +24,7 @@ fun CameraPreview(
     modifier: Modifier = Modifier,
     sensorOrientationDegrees: Int?,
     lensFacing: String,
+    previewSize: CameraDimension?,
     onSurfaceReady: (SurfaceTexture, Int, Int) -> Unit,
     onSurfaceDestroyed: () -> Unit
 ) {
@@ -41,6 +46,7 @@ fun CameraPreview(
                             height,
                             sensorOrientationDegrees,
                             lensFacing,
+                            previewSize,
                             viewContext
                         )
                         onSurfaceReady(texture, width, height)
@@ -57,6 +63,7 @@ fun CameraPreview(
                             height,
                             sensorOrientationDegrees,
                             lensFacing,
+                            previewSize,
                             textureView.context
                         )
                     }
@@ -78,6 +85,7 @@ fun CameraPreview(
                 view.height,
                 sensorOrientationDegrees,
                 lensFacing,
+                previewSize,
                 context
             )
         }
@@ -91,9 +99,10 @@ private fun updatePreviewTransform(
     height: Int,
     sensorOrientationDegrees: Int?,
     lensFacing: String,
+    previewSize: CameraDimension?,
     context: Context
 ) {
-    if (width <= 0 || height <= 0) return
+    if (width <= 0 || height <= 0 || previewSize == null) return
     val sensorOrientation = sensorOrientationDegrees ?: return
     val windowManager = context.getSystemService(WindowManager::class.java)
     val displayRotation = windowManager?.defaultDisplay?.rotation ?: Surface.ROTATION_0
@@ -110,21 +119,45 @@ private fun updatePreviewTransform(
         (sensorOrientation - displayDegrees + 360) % 360
     }
 
-    val centerX = width / 2.0f
-    val centerY = height / 2.0f
-    val matrix = Matrix()
-    when (relativeRotation) {
-        90, 270 -> {
-            matrix.setRotate(relativeRotation.toFloat(), centerX, centerY)
-            // Fill the view while retaining the rotated camera aspect ratio.
-            val scale = maxOf(width.toFloat() / height, height.toFloat() / width)
-            matrix.postScale(scale, scale, centerX, centerY)
-        }
-        180 -> matrix.setRotate(180.0f, centerX, centerY)
-        else -> Unit
+    val bufferWidth = previewSize.width.toDouble()
+    val bufferHeight = previewSize.height.toDouble()
+    val angle = relativeRotation * (PI / 180.0)
+    val cosine = cos(angle)
+    val sine = sin(angle)
+    val rotatedWidth = abs(bufferWidth * cosine) + abs(bufferHeight * sine)
+    val rotatedHeight = abs(bufferWidth * sine) + abs(bufferHeight * cosine)
+    val scale = maxOf(width.toDouble() / rotatedWidth, height.toDouble() / rotatedHeight)
+    val centerX = width / 2.0
+    val centerY = height / 2.0
+
+    fun destination(x: Double, y: Double): Pair<Double, Double> {
+        val centeredX = x - bufferWidth / 2.0
+        val centeredY = y - bufferHeight / 2.0
+        val rotatedX = centeredX * cosine - centeredY * sine
+        val rotatedY = centeredX * sine + centeredY * cosine
+        return (centerX + rotatedX * scale) to (centerY + rotatedY * scale)
     }
+
+    val topLeft = destination(0.0, 0.0)
+    val topRight = destination(bufferWidth, 0.0)
+    val bottomRight = destination(bufferWidth, bufferHeight)
+    val bottomLeft = destination(0.0, bufferHeight)
+    val source = floatArrayOf(
+        0.0f, 0.0f,
+        bufferWidth.toFloat(), 0.0f,
+        bufferWidth.toFloat(), bufferHeight.toFloat(),
+        0.0f, bufferHeight.toFloat()
+    )
+    val destinationPoints = floatArrayOf(
+        topLeft.first.toFloat(), topLeft.second.toFloat(),
+        topRight.first.toFloat(), topRight.second.toFloat(),
+        bottomRight.first.toFloat(), bottomRight.second.toFloat(),
+        bottomLeft.first.toFloat(), bottomLeft.second.toFloat()
+    )
+    val matrix = Matrix()
+    matrix.setPolyToPoly(source, 0, destinationPoints, 0, 4)
     if (frontFacing) {
-        matrix.postScale(-1.0f, 1.0f, centerX, centerY)
+        matrix.postScale(-1.0f, 1.0f, centerX.toFloat(), centerY.toFloat())
     }
     view.setTransform(matrix)
 }

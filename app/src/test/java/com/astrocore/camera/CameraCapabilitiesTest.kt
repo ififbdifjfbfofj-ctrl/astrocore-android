@@ -37,6 +37,12 @@ class CameraCapabilitiesTest {
     }
 
     @Test
+    fun rawDetectionParsesReportedCapabilityNames() {
+        assertTrue(rawSupportFromCapabilityNames(listOf("BACKWARD_COMPATIBLE", "RAW_SENSOR")))
+        assertFalse(rawSupportFromCapabilityNames(listOf("BACKWARD_COMPATIBLE")))
+    }
+
+    @Test
     fun selectionUsesRuntimeIdsAndPrefersUsableRawCamera() {
         val ordinary = camera(cameraId = "front-runtime", lensFacing = "Front", supportsRaw = false)
         val raw = camera(cameraId = "rear-runtime", lensFacing = "Back", supportsRaw = true)

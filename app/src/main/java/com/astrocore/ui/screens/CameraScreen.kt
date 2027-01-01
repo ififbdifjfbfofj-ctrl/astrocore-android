@@ -139,6 +139,7 @@ fun CameraScreen(
                 .background(AstroBlack),
             sensorOrientationDegrees = state.selectedCamera?.sensorOrientationDegrees,
             lensFacing = state.selectedCamera?.lensFacing ?: "Unknown",
+            previewSize = state.previewSize,
             onSurfaceReady = { texture, width, height ->
                 repository.setPreviewSurface(texture, width, height)
             },

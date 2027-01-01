@@ -11,6 +11,7 @@ sealed interface CameraEvent {
     data class PermissionChanged(val granted: Boolean) : CameraEvent
     data class ConnectionChanged(val connection: CameraConnectionState, val message: String) : CameraEvent
     data class PreviewSurfaceChanged(val ready: Boolean) : CameraEvent
+    data class PreviewSizeChanged(val size: CameraDimension?) : CameraEvent
     data object CaptureStarted : CameraEvent
     data class CaptureSucceeded(val info: CaptureInfo) : CameraEvent
     data class CaptureFailed(val message: String) : CameraEvent
@@ -60,6 +61,7 @@ data class CameraUiState(
     val message: String = "Camera is not started",
     val permissionGranted: Boolean = false,
     val previewReady: Boolean = false,
+    val previewSize: CameraDimension? = null,
     val capture: CaptureInfo = CaptureInfo()
 ) {
     val selectedCamera: CameraCapabilities?
@@ -137,6 +139,8 @@ object CameraStateReducer {
         )
 
         is CameraEvent.PreviewSurfaceChanged -> state.copy(previewReady = event.ready)
+
+        is CameraEvent.PreviewSizeChanged -> state.copy(previewSize = event.size)
 
         CameraEvent.CaptureStarted -> state.copy(
             connection = CameraConnectionState.CAPTURING,

@@ -54,6 +54,10 @@ data class CameraCapabilities(
         get() = supportsRaw && activeArraySize != null && rawOutputSizes.isNotEmpty()
 }
 
+/** RAW support is derived only from the capability reported by Camera2. */
+fun rawSupportFromCapabilityNames(capabilities: List<String>): Boolean =
+    capabilities.contains("RAW_SENSOR")
+
 /** Selects cameras by their runtime IDs; no camera ID is hardcoded. */
 object CameraSelector {
     fun selectDefault(
