@@ -90,8 +90,10 @@ fun CameraScreen(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        // The observer can be attached after ON_START, so start explicitly once as well.
-        repository.start()
+        // If attachment happens after ON_START, start explicitly; otherwise the observer starts us.
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            repository.start()
+        }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             repository.stop()

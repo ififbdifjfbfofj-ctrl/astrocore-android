@@ -103,6 +103,13 @@ object CameraStateReducer {
             } else {
                 state.selectedCameraId
             },
+            connection = if (state.connection == CameraConnectionState.PREVIEW_ACTIVE ||
+                state.connection == CameraConnectionState.CAPTURING
+            ) {
+                CameraConnectionState.CONNECTING
+            } else {
+                state.connection
+            },
             capture = CaptureInfo(),
             message = "Selected camera ${event.cameraId}"
         )

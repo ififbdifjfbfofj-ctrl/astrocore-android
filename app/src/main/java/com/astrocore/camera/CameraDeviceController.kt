@@ -17,7 +17,8 @@ import kotlin.coroutines.resumeWithException
 class CameraDeviceController(
     private val context: Context,
     private val handler: Handler,
-    private val onDisconnected: (String) -> Unit
+    private val onDeviceDisconnected: (String) -> Unit,
+    private val onDeviceError: (String, String) -> Unit
 ) {
     private val lock = Any()
     private var device: CameraDevice? = null
@@ -63,7 +64,7 @@ class CameraDeviceController(
                 }
                 camera.close()
                 if (!current) return
-                onDisconnected(camera.id)
+                onDeviceDisconnected(camera.id)
                 if (continuation.isActive) {
                     continuation.resumeWithException(
                         IOException("Camera $cameraId disconnected")
@@ -82,9 +83,11 @@ class CameraDeviceController(
                 }
                 camera.close()
                 if (!current) return
+                val errorName = cameraErrorName(error)
+                onDeviceError(camera.id, errorName)
                 if (continuation.isActive) {
                     continuation.resumeWithException(
-                        IOException("Camera $cameraId error: ${cameraErrorName(error)}")
+                        IOException("Camera $cameraId error: $errorName")
                     )
                 }
             }
@@ -94,8 +97,11 @@ class CameraDeviceController(
             val camera = openedDevice.getAndSet(null)
             camera?.close()
             synchronized(lock) {
-                generation++
-                if (device === camera) device = null
+                // An old cancelled open must not invalidate a newer open request.
+                if (requestGeneration == generation) {
+                    generation++
+                    if (device === camera) device = null
+                }
             }
         }
 

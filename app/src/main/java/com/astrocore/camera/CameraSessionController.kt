@@ -15,6 +15,7 @@ import kotlin.coroutines.resumeWithException
 class CameraSessionController(private val handler: Handler) {
     private val lock = Any()
     private var session: CameraCaptureSession? = null
+    private var generation = 0L
 
     val current: CameraCaptureSession?
         get() = synchronized(lock) { session }
@@ -24,31 +25,46 @@ class CameraSessionController(private val handler: Handler) {
         require(outputs.isNotEmpty()) { "A capture session needs at least one output" }
         close()
         return suspendCancellableCoroutine { continuation ->
+            val requestGeneration = synchronized(lock) { ++generation }
             val configuredSession = AtomicReference<CameraCaptureSession?>()
             val callback = object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(session: CameraCaptureSession) {
                     configuredSession.set(session)
-                    synchronized(lock) { this@CameraSessionController.session = session }
-                    if (continuation.isActive) {
-                        continuation.resume(session)
-                    } else {
+                    val current = synchronized(lock) {
+                        if (requestGeneration == generation) {
+                            this@CameraSessionController.session = session
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (!current || !continuation.isActive) {
                         session.close()
                         synchronized(lock) {
                             if (this@CameraSessionController.session === session) {
                                 this@CameraSessionController.session = null
                             }
                         }
+                        return
                     }
+                    continuation.resume(session)
                 }
 
                 override fun onConfigureFailed(session: CameraCaptureSession) {
                     configuredSession.set(session)
-                    synchronized(lock) {
-                        if (this@CameraSessionController.session === session) {
-                            this@CameraSessionController.session = null
+                    val current = synchronized(lock) {
+                        val isCurrent = requestGeneration == generation
+                        if (isCurrent) {
+                            generation++
+                            if (this@CameraSessionController.session === session) {
+                                this@CameraSessionController.session = null
+                            }
                         }
+                        isCurrent
                     }
-                    if (continuation.isActive) {
+                    if (!current) {
+                        session.close()
+                    } else if (continuation.isActive) {
                         continuation.resumeWithException(
                             IOException("Camera2 could not configure the requested output surfaces")
                         )
@@ -62,8 +78,12 @@ class CameraSessionController(private val handler: Handler) {
                 val cameraSession = configuredSession.getAndSet(null)
                 cameraSession?.close()
                 synchronized(lock) {
-                    if (this@CameraSessionController.session === cameraSession) {
-                        this@CameraSessionController.session = null
+                    // Do not let an old cancelled session clear a newer session.
+                    if (requestGeneration == generation) {
+                        generation++
+                        if (this@CameraSessionController.session === cameraSession) {
+                            this@CameraSessionController.session = null
+                        }
                     }
                 }
             }
@@ -88,6 +108,7 @@ class CameraSessionController(private val handler: Handler) {
 
     fun close() {
         val currentSession = synchronized(lock) {
+            generation++
             session.also { session = null }
         }
         currentSession?.close()

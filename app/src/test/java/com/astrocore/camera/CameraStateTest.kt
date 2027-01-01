@@ -32,6 +32,17 @@ class CameraStateTest {
     }
 
     @Test
+    fun selectionStopsCaptureEligibilityWhileTheNewCameraOpens() {
+        val state = CameraStateReducer.reduce(
+            readyState(raw = true),
+            CameraEvent.CameraSelected("runtime-camera")
+        )
+
+        assertEquals(CameraConnectionState.CONNECTING, state.connection)
+        assertFalse(state.canCapture)
+    }
+
+    @Test
     fun permissionDenialClosesPreviewAndCaptureEligibility() {
         val state = CameraStateReducer.reduce(
             readyState(raw = true),

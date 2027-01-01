@@ -8,7 +8,6 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
-import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.view.Surface
@@ -43,7 +42,8 @@ class CameraRepository(context: Context) {
     private val deviceController = CameraDeviceController(
         appContext,
         cameraHandler,
-        ::onDeviceDisconnected
+        ::onDeviceDisconnected,
+        ::onDeviceError
     )
     private val sessionController = CameraSessionController(cameraHandler)
     private val rawCaptureController = RawCaptureController(appContext, cameraHandler)
@@ -70,6 +70,11 @@ class CameraRepository(context: Context) {
     /** Starts discovery and, when permission and a preview surface exist, opens the camera. */
     fun start() {
         if (closed) return
+        if (currentDevice != null || sessionController.current != null) {
+            operationGeneration++
+            operationJob?.cancel()
+            closeCameraResources()
+        }
         started = true
         if (previewSurface != null) publish(CameraEvent.PreviewSurfaceChanged(true))
         launchOperation { generation ->
@@ -130,20 +135,42 @@ class CameraRepository(context: Context) {
 
     fun refreshCameras() {
         if (closed || captureInFlight) return
+        if (started) {
+            operationGeneration++
+            operationJob?.cancel()
+            closeCameraResources()
+            publish(
+                CameraEvent.ConnectionChanged(
+                    CameraConnectionState.DISCOVERING,
+                    "Refreshing cameras and capabilities…"
+                )
+            )
+        }
         launchOperation { generation ->
             discoverLocked(generation)
-            if (started && currentDevice == null) openSelectedIfPossibleLocked(generation)
+            if (started) {
+                openSelectedIfPossibleLocked(generation)
+            } else if (isCurrent(generation)) {
+                publish(CameraEvent.ConnectionChanged(CameraConnectionState.IDLE, "Camera stopped"))
+            }
         }
     }
 
     fun selectCamera(cameraId: String) {
         if (closed || captureInFlight) return
-        publish(CameraEvent.CameraSelected(cameraId))
-        if (!started) return
-        launchOperation { generation ->
+        if (started) {
+            operationGeneration++
+            operationJob?.cancel()
             closeCameraResources()
-            openSelectedIfPossibleLocked(generation)
+            publish(
+                CameraEvent.ConnectionChanged(
+                    CameraConnectionState.CONNECTING,
+                    "Switching camera…"
+                )
+            )
         }
+        publish(CameraEvent.CameraSelected(cameraId))
+        if (started) start()
     }
 
     /** Called by CameraPreview when a new TextureView SurfaceTexture becomes available. */
@@ -500,6 +527,17 @@ class CameraRepository(context: Context) {
             operationJob?.cancel()
             closeCameraResources()
             publish(CameraEvent.Error("Camera $cameraId disconnected"))
+        }
+    }
+
+    private fun onDeviceError(cameraId: String, error: String) {
+        if (closed) return
+        scope.launch {
+            if (!started || cameraId != uiState.value.selectedCameraId) return@launch
+            operationGeneration++
+            operationJob?.cancel()
+            closeCameraResources()
+            publish(CameraEvent.Error("Camera $cameraId error: $error"))
         }
     }
 
