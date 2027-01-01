@@ -35,8 +35,8 @@ class CaptureMetadataTest {
             exposureTimeNanos = 500_000_000L
         )
 
-        assertEquals(Long.valueOf(123L), metadata.sensorTimestampNanos)
-        assertEquals(Integer.valueOf(800), metadata.iso)
+        assertEquals(123L, metadata.sensorTimestampNanos ?: -1L)
+        assertEquals(800, metadata.iso ?: -1)
         assertEquals("500.000 ms", metadata.exposureTimeText())
         assertEquals("Not reported", CaptureMetadata().exposureTimeText())
     }
