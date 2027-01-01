@@ -46,11 +46,8 @@ class RawCaptureController(
         if (!capabilities.canCaptureRaw) {
             throw IOException("The selected camera does not expose a usable RAW_SENSOR output")
         }
-        val size = capabilities.rawOutputSizes.firstOrNull {
-            it == capabilities.activeArraySize
-        } ?: capabilities.rawOutputSizes.maxByOrNull {
-            it.width.toLong() * it.height.toLong()
-        } ?: throw IOException("The camera reported RAW support without a RAW output size")
+        val size = capabilities.rawCaptureSize
+            ?: throw IOException("No reported RAW output size matches the camera's DNG metadata")
 
         val reader = ImageReader.newInstance(
             size.width,

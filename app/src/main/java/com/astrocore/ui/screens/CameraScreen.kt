@@ -285,6 +285,10 @@ private fun CameraInformationSection(camera: CameraCapabilities?) {
                 camera.sensorOrientationDegrees?.let { "$it°" } ?: "Not reported"
             )
             InfoRow("Active array", camera.activeArraySize?.toString() ?: "Not reported")
+            InfoRow(
+                "Pre-correction array",
+                camera.preCorrectionActiveArraySize?.toString() ?: "Not reported"
+            )
             InfoRow("Pixel array", camera.pixelArraySize?.toString() ?: "Not reported")
             InfoRow(
                 "RAW_SENSOR",

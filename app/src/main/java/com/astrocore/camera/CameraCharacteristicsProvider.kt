@@ -21,6 +21,9 @@ class CameraCharacteristicsProvider {
 
         val activeArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
             ?.let { rect -> rect.toCameraDimension() }
+        val preCorrectionActiveArray = characteristics.get(
+            CameraCharacteristics.SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE
+        )?.let { rect -> rect.toCameraDimension() }
         val pixelArray = if (Build.VERSION.SDK_INT >= 29) {
             characteristics.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
                 ?.let { size -> size.toCameraDimension() }
@@ -55,6 +58,7 @@ class CameraCharacteristicsProvider {
             ),
             sensorOrientationDegrees = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION),
             activeArraySize = activeArray,
+            preCorrectionActiveArraySize = preCorrectionActiveArray,
             pixelArraySize = pixelArray,
             capabilities = capabilityNames,
             supportsRaw = rawSupportFromCapabilityNames(capabilityNames),

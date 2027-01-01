@@ -33,6 +33,7 @@ data class CameraCapabilities(
     val hardwareLevel: String = "Unknown",
     val sensorOrientationDegrees: Int? = null,
     val activeArraySize: CameraDimension? = null,
+    val preCorrectionActiveArraySize: CameraDimension? = null,
     val pixelArraySize: CameraDimension? = null,
     val capabilities: List<String> = emptyList(),
     val supportsRaw: Boolean = false,
@@ -45,13 +46,17 @@ data class CameraCapabilities(
     val rawOutputSizes: List<CameraDimension> = emptyList(),
     val previewSizes: List<CameraDimension> = emptyList()
 ) {
+    /** The RAW output size that matches the metadata DngCreator will write. */
+    val rawCaptureSize: CameraDimension?
+        get() = preCorrectionActiveArraySize?.takeIf { rawOutputSizes.contains(it) }
+            ?: activeArraySize?.takeIf { rawOutputSizes.contains(it) }
+
     /**
-     * RAW can only be offered when the device explicitly exposes both the RAW capability
-     * and at least one RAW output size. The active array is also needed for a safe reader
-     * configuration and DNG metadata.
+     * RAW can only be offered when the device explicitly exposes the RAW capability and
+     * a RAW output size matching its sensor metadata. No size is invented as a fallback.
      */
     val canCaptureRaw: Boolean
-        get() = supportsRaw && activeArraySize != null && rawOutputSizes.isNotEmpty()
+        get() = supportsRaw && rawCaptureSize != null
 }
 
 /** RAW support is derived only from the capability reported by Camera2. */

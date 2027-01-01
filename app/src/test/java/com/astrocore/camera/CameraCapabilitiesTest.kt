@@ -37,6 +37,20 @@ class CameraCapabilitiesTest {
     }
 
     @Test
+    fun rawCaptureSizeMatchesDngMetadata() {
+        val active = CameraDimension(4000, 3000)
+        val preCorrection = CameraDimension(4096, 3072)
+        val capabilities = camera().copy(
+            activeArraySize = active,
+            preCorrectionActiveArraySize = preCorrection,
+            rawOutputSizes = listOf(active, preCorrection)
+        )
+
+        assertEquals(preCorrection, capabilities.rawCaptureSize)
+        assertFalse(camera(rawOutputSizes = listOf(CameraDimension(1, 1))).canCaptureRaw)
+    }
+
+    @Test
     fun rawDetectionParsesReportedCapabilityNames() {
         assertTrue(rawSupportFromCapabilityNames(listOf("BACKWARD_COMPATIBLE", "RAW_SENSOR")))
         assertFalse(rawSupportFromCapabilityNames(listOf("BACKWARD_COMPATIBLE")))
