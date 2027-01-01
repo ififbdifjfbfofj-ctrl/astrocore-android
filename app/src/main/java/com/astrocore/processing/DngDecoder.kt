@@ -8,6 +8,13 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.Inflater
 
+private fun ByteArray.chunks(chunkSize: Int): List<ByteArray> {
+    require(chunkSize > 0)
+    return indices.step(chunkSize).map { start ->
+        copyOfRange(start, minOf(start + chunkSize, size))
+    }
+}
+
 /** Metadata needed by the raw preprocessing and export stages. */
 data class DngMetadata(
     val width: Int,
@@ -330,9 +337,6 @@ class DngDecoder(
                     throw IOException("Deflate strip ended before the expected pixel data")
                 }
             }
-            if (!inflater.finished() && inflater.remaining() != 0) {
-                // Extra compressed bytes are harmless padding; pixel data is complete.
-            }
             return output
         } catch (error: java.util.zip.DataFormatException) {
             throw IOException("Invalid Deflate strip in DNG", error)
@@ -443,29 +447,29 @@ class DngDecoder(
     private class TiffEntry(val type: Int, val count: Long, val data: ByteArray) {
         fun longValues(reader: TiffReader): List<Long> = when (type) {
             TYPE_BYTE, TYPE_UNDEFINED -> data.map { (it.toInt() and 0xFF).toLong() }
-            TYPE_SHORT -> data.chunked(2).map { reader.u16(it, 0).toLong() }
-            TYPE_LONG -> data.chunked(4).map { reader.u32(it, 0) }
+            TYPE_SHORT -> data.chunks(2).map { reader.u16(it, 0).toLong() }
+            TYPE_LONG -> data.chunks(4).map { reader.u32(it, 0) }
             TYPE_SBYTE -> data.map { it.toLong() }
-            TYPE_SSHORT -> data.chunked(2).map { reader.i16(it, 0).toLong() }
-            TYPE_SLONG -> data.chunked(4).map { reader.i32(it, 0).toLong() }
+            TYPE_SSHORT -> data.chunks(2).map { reader.i16(it, 0).toLong() }
+            TYPE_SLONG -> data.chunks(4).map { reader.i32(it, 0).toLong() }
             else -> throw IOException("TIFF tag contains a non-integer value type $type")
         }
 
         fun doubleValues(reader: TiffReader): List<Double> = when (type) {
-            TYPE_RATIONAL -> data.chunked(8).map { chunk ->
+            TYPE_RATIONAL -> data.chunks(8).map { chunk ->
                 val numerator = reader.u32(chunk, 0)
                 val denominator = reader.u32(chunk, 4)
                 if (denominator == 0L) Double.NaN else numerator.toDouble() / denominator.toDouble()
             }
-            TYPE_SRATIONAL -> data.chunked(8).map { chunk ->
+            TYPE_SRATIONAL -> data.chunks(8).map { chunk ->
                 val numerator = reader.i32(chunk, 0)
                 val denominator = reader.i32(chunk, 4)
                 if (denominator == 0) Double.NaN else numerator.toDouble() / denominator.toDouble()
             }
-            TYPE_FLOAT -> data.chunked(4).map { chunk ->
+            TYPE_FLOAT -> data.chunks(4).map { chunk ->
                 ByteBuffer.wrap(chunk).order(reader.order).float.toDouble()
             }
-            TYPE_DOUBLE -> data.chunked(8).map { chunk ->
+            TYPE_DOUBLE -> data.chunks(8).map { chunk ->
                 ByteBuffer.wrap(chunk).order(reader.order).double
             }
             else -> longValues(reader).map { it.toDouble() }
