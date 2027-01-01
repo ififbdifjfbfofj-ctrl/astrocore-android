@@ -77,6 +77,10 @@ jobs:
           grep -E '(^e: |error:|FAILURE|What went wrong|Caused by:)' /tmp/astrocore-gradle.log | head -80 | while IFS= read -r line; do
             echo "::error::$line"
           done
+          echo "--- Gradle failure lines ---"
+          grep -E -i 'fail|error|exception|assert|test|caused by|what went wrong' /tmp/astrocore-gradle.log | tail -120 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
           echo "--- Gradle log tail ---"
           tail -250 /tmp/astrocore-gradle.log
 
